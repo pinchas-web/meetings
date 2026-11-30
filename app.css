@@ -432,3 +432,9 @@ h1, h2, h3 { font-family: var(--font-head); font-weight: var(--head-weight); lin
 .wa-row { display: flex; align-items: center; gap: 8px; }
 .wa-row > .item { flex: 1; min-width: 0; }
 .wa-row > .btn { flex: none; min-height: 48px; }
+
+/* הצגת סיסמה במסך הכניסה */
+.pass-wrap { position: relative; }
+.pass-wrap input { width: 100%; padding-left: 72px; }
+.pass-eye { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: var(--accent, #C7263A); font: inherit; font-size: 15px; font-weight: 600; padding: 8px 10px; cursor: pointer; border-radius: 8px; }
+.pass-eye:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

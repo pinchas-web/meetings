@@ -780,8 +780,16 @@
     root.innerHTML = `<div class="login"><form class="card" data-login>
       <h1>${esc(BP.name)}</h1><p class="muted">נכנסים עם אותו מייל וסיסמה של מערכת ה-CRM.</p>
       <div class="f"><label for="l-email">מייל</label><input id="l-email" type="email" required dir="ltr" autocomplete="email" inputmode="email"></div>
-      <div class="f"><label for="l-pass">סיסמה</label><input id="l-pass" type="password" required dir="ltr" autocomplete="current-password"></div>
+      <div class="f"><label for="l-pass">סיסמה</label><div class="pass-wrap"><input id="l-pass" type="password" required dir="ltr" autocomplete="current-password"><button type="button" class="pass-eye" data-pass-eye aria-label="הצגת סיסמה" aria-pressed="false">הצגה</button></div></div>
       <button class="btn btn--primary" type="submit">כניסה</button><p class="muted" data-login-note></p></form></div>`;
+    root.querySelector('[data-pass-eye]').addEventListener('click', e => {
+      const inp = root.querySelector('#l-pass'), show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      e.currentTarget.textContent = show ? 'הסתרה' : 'הצגה';
+      e.currentTarget.setAttribute('aria-label', show ? 'הסתרת סיסמה' : 'הצגת סיסמה');
+      e.currentTarget.setAttribute('aria-pressed', String(show));
+      inp.focus();
+    });
     root.querySelector('[data-login]').addEventListener('submit', async e => {
       e.preventDefault();
       const email = root.querySelector('#l-email').value.trim().toLowerCase();
