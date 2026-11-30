@@ -3,6 +3,6 @@
 // אחרי שמריצים את setup.sql בפרויקט Supabase, ממלאים כאן את כתובת הפרויקט ואת המפתח הציבורי (publishable / anon).
 // המפתח הציבורי מיועד להיות גלוי. אף פעם לא שמים כאן את המפתח הסודי (service_role / secret).
 window.APP_CONFIG = {
-  supabaseUrl: '',
-  supabaseKey: ''
+  supabaseUrl: 'https://qbabsufajuaougrthzkl.supabase.co',
+  supabaseKey: 'sb_publishable_bycKG-xR78OjGmmRrOVxag_2-etazp8'
 };
