@@ -1,0 +1,9 @@
+{
+  "port": 8080,
+  "healthcheck": {
+    "path": "/",
+    "timeoutSeconds": 60
+  },
+  "env": [],
+  "memoryMb": 256
+}
