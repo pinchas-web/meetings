@@ -778,24 +778,33 @@
   }
   function renderLogin() {
     root.innerHTML = `<div class="login"><form class="card" data-login>
-      <h1>${esc(BP.name)}</h1><p class="muted">נשלח לך קישור כניסה למייל. אין צורך בסיסמה.</p>
-      <div class="f"><label for="l-email">המייל שלך</label><input id="l-email" type="email" required dir="ltr" autocomplete="email"></div>
-      <button class="btn btn--primary" type="submit">שלחו לי קישור</button><p class="muted" data-login-note></p></form></div>`;
+      <h1>${esc(BP.name)}</h1><p class="muted">נכנסים עם אותו מייל וסיסמה של מערכת ה-CRM.</p>
+      <div class="f"><label for="l-email">מייל</label><input id="l-email" type="email" required dir="ltr" autocomplete="email" inputmode="email"></div>
+      <div class="f"><label for="l-pass">סיסמה</label><input id="l-pass" type="password" required dir="ltr" autocomplete="current-password"></div>
+      <button class="btn btn--primary" type="submit">כניסה</button><p class="muted" data-login-note></p></form></div>`;
     root.querySelector('[data-login]').addEventListener('submit', async e => {
       e.preventDefault();
-      const email = root.querySelector('#l-email').value.trim();
+      const email = root.querySelector('#l-email').value.trim().toLowerCase();
+      const password = root.querySelector('#l-pass').value;
       const note = root.querySelector('[data-login-note]');
-      note.textContent = 'שולח...';
-      const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.href.split('#')[0] } });
-      note.textContent = error ? 'לא הצלחנו לשלוח. בדקו את המייל ונסו שוב.' : 'שלחנו קישור. פתחו את המייל ולחצו עליו.';
-    }, { once: true });
+      note.textContent = 'נכנס...';
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      note.textContent = error ? (/Invalid login/.test(error.message) ? 'מייל או סיסמה שגויים. נסה שוב.' : 'הכניסה נכשלה. נסה שוב בעוד רגע.') : 'נכנסת. טוען...';
+    });
+  }
+  function renderNoAccess() {
+    root.innerHTML = `<div class="login"><div class="card"><h1>${esc(BP.name)}</h1>
+      <p class="muted">המייל <span class="ltr">${esc(session.user.email || '')}</span> עוד לא נוסף לצוות של המערכת הזו. בעל העסק מוסיף אותו במסך ההגדרות, תחת "הצוות".</p>
+      <button class="btn btn--ghost" data-logout-now>יציאה</button></div></div>`;
+    root.querySelector('[data-logout-now]').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
   }
   async function loadLive() {
     const myEmail = (session.user.email || '').toLowerCase();
     let { data: mem } = await sb.from('members').select('role, workspace:workspaces(id, name, settings)').eq('email', myEmail).limit(1);
     if (!mem || !mem.length) {
+      // רק הכניסה הראשונה אי פעם יוצרת את העסק (ונעשית לבעל העסק). מי שלא בצוות רואה הודעה
       const { error } = await sb.rpc('create_workspace', { p_name: BP.name });
-      if (error) throw error;
+      if (error) { if (/no access/.test(error.message || '')) return 'no-access'; throw error; }
       ({ data: mem } = await sb.from('members').select('role, workspace:workspaces(id, name, settings)').eq('email', myEmail).limit(1));
     }
     ws = mem[0].workspace;
@@ -825,7 +834,7 @@
       sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey);
       ({ data: { session } } = await sb.auth.getSession());
       if (!session) { renderLogin(); sb.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_IN' && s) location.reload(); }); return; }
-      await loadLive();
+      if (await loadLive() === 'no-access') { renderNoAccess(); return; }
       applyTheme();
       render();
       window.addEventListener('hashchange', render);

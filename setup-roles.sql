@@ -54,3 +54,24 @@ grant select, insert, update, delete on public.workspaces, public.members, publi
 grant insert on public.records to anon;
 grant select on public.public_tables to anon;
 grant execute on function public.my_role(uuid), public.create_workspace(text), public.sales_sees(uuid, text, jsonb), public.is_lead_stage(text) to authenticated;
+
+-- המערכת יושבת באותו פרויקט Supabase של ה-CRM, ולכן כל משתמשי ה-CRM יכולים להתחבר.
+-- רק הכניסה הראשונה אי פעם יוצרת את העסק. מי שלא נוסף לצוות לא יוצר עסק משלו.
+create or replace function public.create_workspace(p_name text)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare new_id uuid;
+begin
+  if auth.jwt() ->> 'email' is null then raise exception 'not signed in'; end if;
+  if exists (select 1 from public.workspaces) then raise exception 'no access'; end if;
+  insert into public.workspaces (name) values (left(p_name, 120)) returning id into new_id;
+  insert into public.members (workspace_id, email, role) values (new_id, lower(auth.jwt() ->> 'email'), 'owner');
+  return new_id;
+end;
+$$;
+grant execute on function public.create_workspace(text) to authenticated;
+
+-- השוואת מיילים בלי תלות באותיות גדולות וקטנות
+create or replace function public.my_role(ws uuid)
+returns text language sql stable security definer set search_path = public as $$
+  select role from public.members where workspace_id = ws and lower(email) = lower(auth.jwt() ->> 'email');
+$$;
