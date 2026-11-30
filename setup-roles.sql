@@ -47,3 +47,10 @@ create policy "team updates records" on public.records
 drop policy if exists "team deletes records" on public.records;
 create policy "team deletes records" on public.records
   for delete to authenticated using (public.my_role(workspace_id) = 'owner');
+
+-- גישה דרך ה-API (למקרה שבפרויקט כבויה ההרשאה האוטומטית לטבלאות חדשות). השורות עצמן מוגנות ב-RLS למעלה.
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.workspaces, public.members, public.records, public.public_tables to authenticated;
+grant insert on public.records to anon;
+grant select on public.public_tables to anon;
+grant execute on function public.my_role(uuid), public.create_workspace(text), public.sales_sees(uuid, text, jsonb), public.is_lead_stage(text) to authenticated;
