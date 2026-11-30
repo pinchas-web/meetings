@@ -438,3 +438,24 @@ h1, h2, h3 { font-family: var(--font-head); font-weight: var(--head-weight); lin
 .pass-wrap input { width: 100%; padding-left: 72px; }
 .pass-eye { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: var(--accent, #C7263A); font: inherit; font-size: 15px; font-weight: 600; padding: 8px 10px; cursor: pointer; border-radius: 8px; }
 .pass-eye:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* בחירת איש קשר עם חיפוש */
+.combo { position: relative; }
+.combo__list { position: absolute; inset-inline: 0; top: calc(100% + 6px); z-index: 30; max-height: 320px; overflow-y: auto; background: var(--surface-2, var(--surface)); border: 1.5px solid var(--line); border-radius: var(--radius); box-shadow: 0 14px 40px rgba(0,0,0,.35); padding: 6px; }
+[data-theme="navy-pro"] .combo__list { background: #0E2160; }
+.combo__list button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 10px 14px; border: 0; background: transparent; color: inherit; font: inherit; font-size: 16px; text-align: start; border-radius: calc(var(--radius) - 4px); cursor: pointer; }
+.combo__list button:hover, .combo__list button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.combo__list small { opacity: .7; font-size: 14px; }
+.combo__add { justify-content: flex-start !important; color: var(--accent) !important; font-weight: 700; border-top: 1px solid var(--line) !important; border-radius: 0 0 calc(var(--radius) - 4px) calc(var(--radius) - 4px) !important; margin-top: 4px; }
+[data-theme="navy-pro"] .combo__add { color: #E5CB9B !important; }
+.combo__add b { font-weight: 800; }
+.combo__add svg { width: 18px; height: 18px; flex: none; }
+.combo__empty { margin: 0; padding: 10px 14px; opacity: .7; font-size: 15px; }
+.combo__new { margin-top: 10px; padding: 16px; border: 1.5px solid var(--accent); border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.combo__new h4 { margin: 0 0 10px; font-size: 17px; }
+.combo__nf { display: block; margin-bottom: 10px; }
+.combo__nf span { display: block; font-size: 14px; font-weight: 700; margin-bottom: 4px; opacity: .85; }
+.combo__nf i { color: var(--accent); font-style: normal; }
+.combo__nbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+.combo__nerr { color: #ff6b7d; font-size: 15px; margin: 0 0 8px; }
+.combo__new .muted { margin: 10px 0 0; font-size: 14px; }

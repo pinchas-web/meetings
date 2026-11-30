@@ -488,8 +488,14 @@
       case 'select': return wrap(`<div class="pills" role="radiogroup">${optList(f).map(o => `<label class="${f.type === 'status' ? 'st' : ''}" style="--c:var(--c-${o.color || 'gray'})"><input type="radio" name="${f.id}" value="${esc(o.v)}" ${val === o.v ? 'checked' : ''}>${esc(o.v)}</label>`).join('')}</div>`, false);
       case 'relation': {
         const rt = T(f.table);
-        const rows = [...(DB.rows[f.table] || [])].sort((a, b) => titleOf(rt, a).localeCompare(titleOf(rt, b), 'he'));
-        return wrap(`<select id="${id}" name="${f.id}"><option value="">בחירת ${esc(rt.item)}</option>${rows.map(x => `<option value="${esc(x.id)}" ${val === x.id ? 'selected' : ''}>${esc(titleOf(rt, x))}</option>`).join('')}${val && !rows.some(x => x.id === val) ? `<option value="${esc(val)}" selected>(מוסתר)</option>` : ''}</select>`);
+        const cur = (DB.rows[f.table] || []).find(x => x.id === val);
+        const shown = cur ? titleOf(rt, cur) : (val ? '(מוסתר)' : '');
+        return wrap(`<div class="combo" data-combo="${f.table}">
+          <input id="${id}" type="text" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}-list" value="${esc(shown)}" placeholder="מתחילים להקליד שם או טלפון...">
+          <input type="hidden" name="${f.id}" value="${esc(val)}">
+          <div class="combo__list" id="${id}-list" role="listbox" hidden></div>
+          <div class="combo__new" hidden></div>
+        </div>`);
       }
       case 'photo': return wrap(`<div class="photo-in">${val ? `<img src="${esc(val)}" alt="">` : ''}<label class="btn btn--ghost btn--sm">${icon('camera')}${val ? 'החלפה' : 'צילום או העלאה'}<input type="file" accept="image/*" capture="environment" data-photo="${f.id}" hidden></label><input type="hidden" name="${f.id}" value="${esc(val)}"></div>`, false);
       default: return wrap(`<input id="${id}" name="${f.id}" type="text" value="${esc(val)}">`);
@@ -713,6 +719,142 @@
     }
   });
 
+  // ---------- בחירת רשומה מקושרת עם חיפוש, והוספה של חדשה ----------
+  const norm = s => String(s || '').toLowerCase().replace(/["'`׳״\-\s]+/g, ' ').trim();
+  function comboRows(tableId) { return roleRows(DB.rows)[tableId] || []; }
+  function comboMatches(rt, q) {
+    const nq = norm(q), dq = digits(q);
+    const phones = rt.fields.filter(x => x.type === 'phone');
+    const scored = comboRows(rt.id).map(r => {
+      const nt = norm(titleOf(rt, r));
+      let s = -1;
+      if (!nq) s = 0;
+      else if (nt.startsWith(nq)) s = 3;
+      else if (nt.split(' ').some(w => w.startsWith(nq))) s = 2;
+      else if (nt.includes(nq)) s = 1;
+      else if (dq.length >= 3 && phones.some(p => digits(r[p.id]).includes(dq))) s = 1;
+      return { r, s };
+    }).filter(x => x.s >= 0);
+    scored.sort((a, b) => b.s - a.s || titleOf(rt, a.r).localeCompare(titleOf(rt, b.r), 'he'));
+    return scored.slice(0, 8).map(x => x.r);
+  }
+  function comboOpen(box) {
+    const rt = T(box.dataset.combo);
+    const inp = box.querySelector('[role=combobox]'), list = box.querySelector('.combo__list');
+    const q = inp.value.trim();
+    const items = comboMatches(rt, q);
+    const ph = rt.fields.find(x => x.type === 'phone');
+    const newWord = /ה$/.test(rt.item) ? 'חדשה' : 'חדש';
+    list.innerHTML = items.map((r, i) => `<button type="button" role="option" id="${inp.id}-o${i}" class="combo__opt" data-combo-pick="${esc(r.id)}"><b>${esc(titleOf(rt, r))}</b>${ph && r[ph.id] ? `<small class="ltr">${esc(r[ph.id])}</small>` : ''}</button>`).join('')
+      + (!items.length ? `<p class="combo__empty">לא מצאתי ${esc(rt.item)} כזה</p>` : '')
+      + `<button type="button" class="combo__add" data-combo-add>${icon('plus')}<span>הוספת ${esc(rt.item)} ${newWord}${q ? `: <b>${esc(q)}</b>` : ''}</span></button>`;
+    list.hidden = false; inp.setAttribute('aria-expanded', 'true');
+    box._active = -1;
+  }
+  function comboClose(box) {
+    const list = box.querySelector('.combo__list'), inp = box.querySelector('[role=combobox]');
+    list.hidden = true; inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant');
+  }
+  function comboSet(box, r) {
+    const rt = T(box.dataset.combo);
+    box.querySelector('input[type=hidden]').value = r.id;
+    box.querySelector('[role=combobox]').value = titleOf(rt, r);
+    box.querySelector('.combo__new').hidden = true;
+    comboClose(box);
+    const f = box.closest('.f'); f?.classList.remove('bad'); const err = f?.querySelector('.err'); if (err) err.hidden = true;
+  }
+  function comboNewForm(box) {
+    const rt = T(box.dataset.combo);
+    const inp = box.querySelector('[role=combobox]');
+    const q = inp.value.trim();
+    const qIsPhone = digits(q).length >= 3 && !/[^\d\s\-+()]/.test(q);
+    const fields = rt.fields.filter(x => (x.required || x.id === rt.title) && ['text', 'phone', 'email'].includes(x.type));
+    const nw = box.querySelector('.combo__new');
+    nw.innerHTML = `<h4>${esc(rt.item)} ${/ה$/.test(rt.item) ? 'חדשה' : 'חדש'}</h4>
+      ${fields.map(x => { const pre = x.id === rt.title && !qIsPhone ? q : (x.type === 'phone' && qIsPhone ? q : ''); return `<label class="combo__nf"><span>${esc(x.label)}${x.required ? ' <i>*</i>' : ''}</span><input data-new-field="${x.id}" ${x.type === 'phone' ? 'type="tel" inputmode="tel" dir="ltr" placeholder="050-0000000"' : x.type === 'email' ? 'type="email" dir="ltr"' : 'type="text"'} value="${esc(pre)}"></label>`; }).join('')}
+      <p class="combo__nerr" hidden></p>
+      <div class="combo__nbtns"><button type="button" class="btn btn--primary btn--sm" data-combo-save>${icon('check')}שמירה ובחירה</button><button type="button" class="btn btn--ghost btn--sm" data-combo-cancel>ביטול</button></div>
+      <p class="muted">שאר הפרטים אפשר להשלים אחר כך בכרטיס של ${esc(rt.item)}.</p>`;
+    comboClose(box);
+    nw.hidden = false;
+    const first = [...nw.querySelectorAll('[data-new-field]')].find(x => !x.value) || nw.querySelector('[data-new-field]');
+    first?.focus();
+  }
+  async function comboSave(box) {
+    const rt = T(box.dataset.combo);
+    const nw = box.querySelector('.combo__new'), errEl = nw.querySelector('.combo__nerr');
+    const row = {};
+    let bad = '';
+    for (const x of rt.fields) {
+      const el = nw.querySelector(`[data-new-field="${x.id}"]`);
+      if (!el) continue;
+      const v = el.value.trim();
+      if (x.required && !v) bad = bad || `חסר ${x.label}`;
+      else if (x.type === 'phone' && v && digits(v).length < 9) bad = bad || 'מספר הטלפון לא תקין';
+      else if (x.type === 'email' && v && !/^\S+@\S+\.\S+$/.test(v)) bad = bad || 'המייל לא תקין';
+      row[x.id] = v;
+    }
+    if (bad) { errEl.textContent = bad; errEl.hidden = false; return; }
+    const sf = statusField(rt);
+    if (sf) row[sf.id] = optList(sf)[0]?.v || '';
+    const sameName = comboRows(rt.id).find(r => norm(titleOf(rt, r)) === norm(row[rt.title]));
+    if (sameName && !nw.dataset.confirmDup) { nw.dataset.confirmDup = '1'; errEl.textContent = `כבר יש ${rt.item} בשם הזה. לחיצה נוספת על "שמירה ובחירה" תוסיף בכל זאת.`; errEl.hidden = false; return; }
+    try {
+      const btn = nw.querySelector('[data-combo-save]'); btn.disabled = true;
+      const saved = await api.save(rt.id, row);
+      comboSet(box, saved);
+      toast(`${rt.item} ${g(rt, 'נוסף', 'נוספה')}`);
+    } catch (err) {
+      errEl.textContent = err.message || 'השמירה נכשלה'; errEl.hidden = false;
+      const btn = nw.querySelector('[data-combo-save]'); if (btn) btn.disabled = false;
+    }
+  }
+  root.addEventListener('input', e => {
+    const inp = e.target.closest('.combo [role=combobox]');
+    if (!inp) return;
+    const box = inp.closest('.combo');
+    box.querySelector('input[type=hidden]').value = '';
+    box.querySelector('.combo__new').hidden = true;
+    comboOpen(box);
+  });
+  root.addEventListener('focusin', e => {
+    const inp = e.target.closest('.combo [role=combobox]');
+    if (inp) { const box = inp.closest('.combo'); if (box.querySelector('.combo__new').hidden) { if (box.querySelector('input[type=hidden]').value) inp.select(); comboOpen(box); } }
+  });
+  root.addEventListener('keydown', e => {
+    const nf = e.target.closest('.combo__new [data-new-field]');
+    if (nf && e.key === 'Enter') { e.preventDefault(); comboSave(nf.closest('.combo')); return; }
+    const inp = e.target.closest('.combo [role=combobox]');
+    if (!inp) return;
+    const box = inp.closest('.combo'), list = box.querySelector('.combo__list');
+    const opts = [...list.querySelectorAll('button')];
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (list.hidden) comboOpen(box);
+      const all = [...list.querySelectorAll('button')];
+      box._active = (box._active + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length;
+      all.forEach((b, i) => b.classList.toggle('on', i === box._active));
+      all[box._active]?.scrollIntoView({ block: 'nearest' });
+      if (all[box._active]?.id) inp.setAttribute('aria-activedescendant', all[box._active].id);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const pick = opts[box._active] || (opts.length === 2 && opts[0].dataset.comboPick ? opts[0] : null);
+      pick?.click();
+    } else if (e.key === 'Escape') comboClose(box);
+  });
+  document.addEventListener('mousedown', e => { if (e.target.closest('.combo__list')) e.preventDefault(); });
+  document.addEventListener('click', e => {
+    const pick = e.target.closest('[data-combo-pick]');
+    if (pick) { const box = pick.closest('.combo'); const r = comboRows(box.dataset.combo).find(x => x.id === pick.dataset.comboPick); if (r) comboSet(box, r); return; }
+    const add = e.target.closest('[data-combo-add]');
+    if (add) { comboNewForm(add.closest('.combo')); return; }
+    const sv = e.target.closest('[data-combo-save]');
+    if (sv) { comboSave(sv.closest('.combo')); return; }
+    const cn = e.target.closest('[data-combo-cancel]');
+    if (cn) { const box = cn.closest('.combo'); box.querySelector('.combo__new').hidden = true; box.querySelector('[role=combobox]').focus(); return; }
+    root.querySelectorAll('.combo').forEach(box => { if (!box.contains(e.target)) comboClose(box); });
+  });
+
   root.addEventListener('submit', async e => {
     const tf = e.target.closest('[data-team-add]');
     if (tf) {
@@ -743,7 +885,8 @@
       if (f.type === 'money' || f.type === 'number') v = v === '' ? '' : Number(String(v).replace(/[^\d.-]/g, ''));
       if (f.type === 'datetime' && v) v = new Date(v).toISOString();
       let bad = '';
-      if (f.required && (v === '' || v == null)) bad = 'שדה חובה';
+      if (f.type === 'relation' && !v && box?.querySelector('[role=combobox]')?.value.trim()) bad = `צריך לבחור ${T(f.table).item} מהרשימה, או ללחוץ על "הוספת ${T(f.table).item} ${/ה$/.test(T(f.table).item) ? 'חדשה' : 'חדש'}"`;
+      else if (f.required && (v === '' || v == null)) bad = 'שדה חובה';
       else if (f.type === 'phone' && v && digits(v).length < 9) bad = 'מספר טלפון לא תקין';
       else if (f.type === 'email' && v && !/^\S+@\S+\.\S+$/.test(v)) bad = 'כתובת מייל לא תקינה';
       if (box) { box.classList.toggle('bad', Boolean(bad)); if (err) { err.hidden = !bad; err.textContent = bad; } }
