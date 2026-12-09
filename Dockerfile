@@ -11,7 +11,9 @@ RUN node --test "tests/*.test.mjs"
 
 # שרת האתר: גרסה נעולה, רץ כמשתמש רגיל ולא כמנהל, עם הגנות אבטחה בכל תשובה (ראו Caddyfile).
 FROM caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
-RUN setcap -r /usr/bin/caddy \
+# עדכוני אבטחה לחבילות המערכת (openssl, busybox) מעבר למה שיש בתמונה.
+RUN apk upgrade --no-cache \
+ && setcap -r /usr/bin/caddy \
  && addgroup -S web && adduser -S -G web -H -s /sbin/nologin web \
  && mkdir -p /config /data && chown -R web:web /config /data
 COPY Caddyfile /etc/caddy/Caddyfile
