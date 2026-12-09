@@ -1,4 +1,4 @@
-# הפגישות שלי: אתר סטטי (HTML/CSS/JS) שמוגש עם nginx.
+# הפגישות שלי: אתר סטטי (HTML/CSS/JS) שמוגש עם Caddy.
 FROM node:22-alpine@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694 AS build
 WORKDIR /app
 COPY . .
@@ -9,11 +9,19 @@ RUN mkdir -p dist && cp *.html *.js *.css *.svg *.jpg *.webmanifest dist/ \
 FROM build AS test
 RUN node --test "tests/*.test.mjs"
 
-# שרת האתר: nginx בגרסה נעולה (בלי רכיבי Go), רץ כמשתמש רגיל ולא כמנהל, עם הגנות אבטחה בכל תשובה (ראו nginx.conf).
-FROM nginxinc/nginx-unprivileged:stable-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
-USER root
+# תוכנת השרת (Caddy) נבנית מחדש עם רכיב הרשת המעודכן golang.org/x/net (תיקון אבטחה).
+FROM caddy:2-builder-alpine@sha256:eb9c50343f779a125fd9d5fc3fbafcde2bafb6d61454af0bdad174f3a4eb6ae6 AS caddybuild
+RUN xcaddy build --replace golang.org/x/net=golang.org/x/net@v0.62.0 --output /usr/bin/caddy
+
+# שרת האתר: גרסה נעולה, רץ כמשתמש רגיל ולא כמנהל, עם הגנות אבטחה בכל תשובה (ראו Caddyfile).
+FROM caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 # עדכוני אבטחה לחבילות המערכת (openssl, busybox) מעבר למה שיש בתמונה.
-RUN apk upgrade --no-cache
-COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=build /app/dist /usr/share/nginx/html
-USER nginx
+RUN apk upgrade --no-cache \
+ && setcap -r /usr/bin/caddy \
+ && addgroup -S web && adduser -S -G web -H -s /sbin/nologin web \
+ && mkdir -p /config /data && chown -R web:web /config /data
+COPY --from=caddybuild /usr/bin/caddy /usr/bin/caddy
+COPY Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/dist /srv
+USER web
+CMD ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
