@@ -1,0 +1,2 @@
+sf_cc7d135716a3e746 Supabase publishable key (sb_publishable_...), public by design and shipped to every browser; data is protected by Row Level Security policies in setup.sql. No secret/service_role key is in the code.
+sf_3ea7d3f3de09250a Same Supabase publishable key in the repository history: public by design, protected by Row Level Security. No secret/service_role key.
