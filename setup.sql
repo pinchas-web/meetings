@@ -98,9 +98,13 @@ create policy "team manages public tables" on public.public_tables
   for all to authenticated using (public.my_role(workspace_id) = 'owner') with check (public.my_role(workspace_id) = 'owner');
 
 -- תמונות שמצלמים במערכת
-insert into storage.buckets (id, name, public) values ('app-files', 'app-files', true) on conflict (id) do nothing;
+insert into storage.buckets (id, name, public) values ('app-files', 'app-files', false) on conflict (id) do nothing;
+update storage.buckets set public=false, file_size_limit=10485760, allowed_mime_types=array['image/jpeg','image/png','image/webp'] where id='app-files';
 drop policy if exists "app files public read" on storage.objects;
-create policy "app files public read" on storage.objects for select using (bucket_id = 'app-files');
+drop policy if exists "team reads app files" on storage.objects;
+create policy "team reads app files" on storage.objects for select to authenticated
+  using (bucket_id = 'app-files' and public.my_role(((storage.foldername(name))[1])::uuid) in ('owner','member'));
 drop policy if exists "team uploads app files" on storage.objects;
 create policy "team uploads app files" on storage.objects for insert to authenticated
   with check (bucket_id = 'app-files' and public.my_role(((storage.foldername(name))[1])::uuid) in ('owner', 'member'));
+

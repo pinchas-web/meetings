@@ -13,6 +13,8 @@
   const STORE_KEY = 'lazy-app:' + BP.id;
   const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
   const root = document.getElementById('app');
+  const privateFiles = window.PRIVATE_FILES;
+  const photoAttrs = value => privateFiles.attributes(value, CFG.supabaseUrl);
 
   const THEMES = {
     'clean-pro': { label: 'נקי ומקצועי', sw: ['#F4F5F7', '#FFFFFF', '#111827', '#2563EB'] },
@@ -228,12 +230,13 @@
       else Demo.persist();
     },
     async uploadPhoto(file) {
+      if (file.size > 10 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('אפשר להעלות תמונת JPEG, PNG או WebP עד 10MB.');
       if (!LIVE) return shrink(file, 900);
       const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
       const path = `${ws.id}/${uid()}.${ext}`;
       const { error } = await sb.storage.from('app-files').upload(path, file, { contentType: file.type });
       if (error) throw error;
-      return sb.storage.from('app-files').getPublicUrl(path).data.publicUrl;
+      return privateFiles.prefix + path;
     }
   };
 
@@ -288,7 +291,7 @@
     const df = t.date ? F(t, t.date) : null;
     const mf = t.money ? F(t, t.money) : null;
     const photoF = t.fields.find(f => f.type === 'photo');
-    const av = photoF && r[photoF.id] ? `<img src="${esc(r[photoF.id])}" alt="">` : esc(initials(titleOf(t, r)));
+    const av = photoF && r[photoF.id] ? `<img ${photoAttrs(r[photoF.id])} alt="">` : esc(initials(titleOf(t, r)));
     const when = df && r[df.id] ? display(t, df, r[df.id]) : '';
     const late = df && r[df.id] && dayDiff(r[df.id]) < 0 && sf && !isDone(sf, r[sf.id]);
     return `<a class="item" href="#/t/${t.id}/${esc(r.id)}">
@@ -448,7 +451,7 @@
       <div class="actions">${actions.join('')}</div>
       ${(() => { const href = calLink(t, r); if (!href) return ''; const added = t.calendar.added && r[t.calendar.added]; return `<a class="btn btn--ghost wa-remind" href="${esc(href)}" target="_blank" rel="noopener" data-cal-added="${t.id}" data-id="${esc(r.id)}">${icon(added ? 'check' : 'calendar')}${added ? 'נמצאת ביומן גוגל · להוסיף שוב' : 'הוספה ליומן גוגל'}</a>`; })()}
       ${(() => { const wa = waReminder(t, r); return wa ? `<a class="btn ${wa.sent ? 'btn--ghost' : 'btn--primary'} wa-remind" href="${esc(wa.href)}" target="_blank" rel="noopener" data-wa-sent="${t.id}" data-id="${esc(r.id)}">${icon('chat')}${wa.sent ? 'התזכורת נשלחה · לשלוח שוב' : 'שליחת תזכורת בוואטסאפ'}</a>` : ''; })()}
-      ${shown.length ? `<dl class="card fields">${shown.map(f => `<div><dt>${esc(f.label)}</dt><dd class="${f.type === 'longtext' ? 'long' : ''}">${f.type === 'photo' ? `<img src="${esc(r[f.id])}" alt="">` : f.type === 'phone' || f.type === 'email' || f.type === 'money' ? `<span class="ltr">${esc(display(t, f, r[f.id]))}</span>` : esc(display(t, f, r[f.id]))}</dd></div>`).join('')}</dl>` : ''}
+      ${shown.length ? `<dl class="card fields">${shown.map(f => `<div><dt>${esc(f.label)}</dt><dd class="${f.type === 'longtext' ? 'long' : ''}">${f.type === 'photo' ? `<img ${photoAttrs(r[f.id])} alt="">` : f.type === 'phone' || f.type === 'email' || f.type === 'money' ? `<span class="ltr">${esc(display(t, f, r[f.id]))}</span>` : esc(display(t, f, r[f.id]))}</dd></div>`).join('')}</dl>` : ''}
       ${related.map(({ ot, f }) => { const rows = sortRows(ot, (DB.rows[ot.id] || []).filter(x => x[f.id] === r.id)); return `<section class="section"><div class="section__head"><h2>${esc(ot.label)} (${rows.length})</h2><a href="#/t/${ot.id}/new?${f.id}=${encodeURIComponent(r.id)}">+ ${esc(ot.item)}</a></div><div class="list">${rows.length ? rows.map(x => itemHtml(ot, x)).join('') : `<div class="empty">עוד אין ${esc(ot.label)} ל${esc(t.item)} ${g(t, 'הזה', 'הזאת')}</div>`}</div></section>`; }).join('')}
       ${currentRole().noDelete ? '' : `<div class="btn-row"><button class="btn btn--danger" data-delete="${t.id}" data-id="${esc(r.id)}">${icon('trash')}מחיקה</button></div>`}`;
   };
@@ -497,7 +500,7 @@
           <div class="combo__new" hidden></div>
         </div>`);
       }
-      case 'photo': return wrap(`<div class="photo-in">${val ? `<img src="${esc(val)}" alt="">` : ''}<label class="btn btn--ghost btn--sm">${icon('camera')}${val ? 'החלפה' : 'צילום או העלאה'}<input type="file" accept="image/*" capture="environment" data-photo="${f.id}" hidden></label><input type="hidden" name="${f.id}" value="${esc(val)}"></div>`, false);
+      case 'photo': return wrap(`<div class="photo-in">${val ? `<img ${photoAttrs(val)} alt="">` : ''}<label class="btn btn--ghost btn--sm">${icon('camera')}${val ? 'החלפה' : 'צילום או העלאה'}<input type="file" accept="image/*" capture="environment" data-photo="${f.id}" hidden></label><input type="hidden" name="${f.id}" value="${esc(val)}"></div>`, false);
       default: return wrap(`<input id="${id}" name="${f.id}" type="text" value="${esc(val)}">`);
     }
   }
@@ -596,10 +599,12 @@
     }
   }
   function render() {
+    privateFiles.release();
     computeCounts();
     const full = DB.rows;
     DB.rows = roleRows(full);
     try { renderInner(); } finally { DB.rows = full; }
+    privateFiles.hydrate(root, sb);
   }
   function renderInner() {
     const { parts, params } = parseRoute();
@@ -713,7 +718,9 @@
         box.querySelector('input[type=hidden]').value = url;
         let img = box.querySelector('img');
         if (!img) { img = document.createElement('img'); box.prepend(img); }
-        img.src = url;
+        const objectPath = privateFiles.objectPath(url, CFG.supabaseUrl);
+        if (objectPath) { img.setAttribute('data-private-photo', objectPath); await privateFiles.hydrate(box, sb); }
+        else { img.removeAttribute('data-private-photo'); img.src = url; }
         toast('התמונה נוספה');
       } catch (err) { toast(err.message || 'ההעלאה נכשלה'); }
     }
@@ -1004,3 +1011,4 @@
   }
   start();
 })();
+

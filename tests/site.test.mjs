@@ -7,18 +7,18 @@ const dist = new URL('../dist/', import.meta.url);
 const read = (f) => readFileSync(new URL(f, dist), 'utf8');
 
 test('the site files are all in the build', () => {
-  for (const f of ['index.html', 'app.js', 'app.css', 'blueprint.js', 'config.js', 'sw.js', 'manifest.webmanifest', 'icon.svg']) {
+  for (const f of ['index.html', 'app.js', 'private-files.js', 'app.css', 'blueprint.js', 'config.js', 'sw.js', 'manifest.webmanifest', 'icon.svg']) {
     assert.ok(existsSync(new URL(f, dist)), f + ' is missing');
   }
 });
 
 test('index.html loads the app', () => {
   const html = read('index.html');
-  for (const src of ['app.js', 'blueprint.js', 'config.js', 'app.css']) assert.match(html, new RegExp(src.replace('.', '\.')));
+  for (const src of ['app.js', 'private-files.js', 'blueprint.js', 'config.js', 'app.css']) assert.match(html, new RegExp(src.replace('.', '\.')));
 });
 
 test('the scripts have no syntax errors', () => {
-  for (const f of ['app.js', 'blueprint.js', 'config.js', 'custom.js', 'sw.js']) {
+  for (const f of ['app.js', 'private-files.js', 'blueprint.js', 'config.js', 'custom.js', 'sw.js']) {
     if (existsSync(new URL(f, dist))) new vm.Script(read(f), { filename: f });
   }
 });
@@ -58,3 +58,4 @@ test('blueprint defines the meetings system', () => {
   vm.runInNewContext(read('blueprint.js'), ctx);
   assert.ok(ctx.window.BLUEPRINT && ctx.window.BLUEPRINT.name);
 });
+
